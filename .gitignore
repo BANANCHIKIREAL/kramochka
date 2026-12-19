@@ -1,0 +1,12 @@
+node_modules/
+data/
+google-client-id.txt
+.env*
+*.sqlite*
+*.db
+*.db-*
+*.log
+backups/
+client_secret*.json
+*.pem
+*.key
