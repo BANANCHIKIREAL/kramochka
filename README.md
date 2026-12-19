@@ -6,7 +6,7 @@
 
 1. Клонируйте репозиторий или распакуйте ZIP в отдельную папку. Нужен Node.js от 22.13 с модулем node:sqlite.
 2. Запустите `start.cmd` в Windows или `node server.mjs` из папки проекта. Установка библиотек для запуска не требуется.
-3. Откройте [сайт](http://127.0.0.1:4173/). Для остановки нажмите Ctrl+C в окне сервера. Если порт занят этим же проектом, откройте уже работающую версию.
+3. Откройте [сайт](http://localhost:8082/). По умолчанию сервер слушает только `127.0.0.1:8082`. Для остановки нажмите Ctrl+C в окне сервера.
 
 ## Доступ с телефона
 
@@ -37,11 +37,11 @@
 ## Вход через Google
 
 1. В [Google Cloud](https://console.cloud.google.com/auth/clients) выберите проект. При необходимости заполните настройки Google Auth Platform и добавьте пользователей для тестирования.
-2. Создайте клиент OAuth типа «Веб-приложение». Добавьте разрешённые источники JavaScript `http://localhost`, `http://localhost:4173` и `http://127.0.0.1:4173`. Важно использовать при входе зарегистрированный адрес.
+2. Для личных аккаунтов вне организации выберите **Audience → External**. Для обычного входа через Google без дополнительных разрешений не требуется поимённо добавлять пользователей в список тестировщиков. Режим **In production** включается через **Publish app**. Подробнее в [инструкции Google](https://support.google.com/cloud/answer/15549945). Создайте клиент OAuth типа «Веб-приложение». Укажите в Authorized JavaScript origins отдельными строками `http://localhost` и `http://localhost:8082`. Открывайте сайт через `http://localhost:8082/`. Используется JavaScript callback.
 3. Скопируйте только публичный Client ID с окончанием `.apps.googleusercontent.com` в `google-client-id.txt` одной строкой. Сохраните файл и откройте окно входа заново. Альтернативный способ — переменная окружения `GOOGLE_CLIENT_ID` при запуске сервера. Client Secret не требуется.
 4. При совпадении адреса с существующим профилем сначала войдите по паролю, затем в профиле подтвердите привязку того же адреса через Google.
 
-[Настройка Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) и [проверка токена](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). На сервере используется jose с публичными ключами Google. Без настройки Client ID доступна регистрация по паролю. Вход с настоящим Google-аккаунтом требует проверки после подключения.
+[Настройка Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) и [проверка токена](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). На сервере используется jose с публичными ключами Google. До подключения Client ID доступна регистрация по паролю, кнопка Google неактивна. При первом успешном входе создаётся профиль. Вход с настоящим Google-аккаунтом требует проверки после подключения. Кнопку рисует Google Identity Services. В ожидании подключения используется [официальный SVG из архива Google](https://developers.google.com/identity/branding-guidelines#download-pre-approved-brand-icons).
 
 ## Разработка
 

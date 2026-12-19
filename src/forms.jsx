@@ -19,6 +19,7 @@ export function Account({onClose,finish,user,joining}){
  return <Modal title={user?'Профиль':join?'Регистрация':'Вход'} onClose={onClose}>
  <form className="stack" onSubmit={submit}>
  {user?<p className="muted">{user.email}</p>:<div className="authBrand"><div className="logoCrop"><img src="/logo.png" alt="kramochka.by"/></div></div>}
+ {!user&&<><GoogleSignIn finish={finish}/><div className="authDivider">или по почте</div></>}
  {(join||user)&&<label>Ваше имя<input name="name" required minLength={2} maxLength={48} defaultValue={user?.name} autoComplete="name" placeholder="Имя для объявлений"/></label>}
  {user?<label>Город<input name="city" list="cities" placeholder="Укажите город" defaultValue={user.city} maxLength={60}/><CityList/></label>:<>
  <label>Электронная почта<input name="email" type="email" required maxLength={160} placeholder="name@example.com" autoComplete="email"/></label>
@@ -27,7 +28,7 @@ export function Account({onClose,finish,user,joining}){
  {error}
  <button className="primary" disabled={busy}>{user?'Сохранить':join?'Зарегистрироваться':'Войти'}</button>
  {!user&&<button type="button" className="textBtn" onClick={()=>{setJoin(!join);reset()}}>{join?'Уже есть профиль? Войти':'Создать профиль'}</button>}
- {user?.google?<small className="muted">Аккаунт Google подключён</small>:<GoogleSignIn link={!!user} finish={finish}/>}
+ {user&&(user.google?<small className="muted">Аккаунт Google подключён</small>:<GoogleSignIn link finish={finish}/>)}
  </form></Modal>
 }
 

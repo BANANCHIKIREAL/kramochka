@@ -11,7 +11,7 @@ import {categories,conditions} from './shared.mjs'
 import {verifyGoogle} from './verify.mjs'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
-const port=Number(process.env.PORT||4173)
+const port=Number(process.env.PORT||8082)
 const host='127.0.0.1'
 const allowed=new Set([host+':'+port,'localhost:'+port])
 const wifi=process.argv.includes('--wifi')
@@ -371,7 +371,7 @@ function listen(address){
   console.error('Ошибка запуска на '+address+':'+port+' • '+e.code)
   if(address===host)process.exit(1)
  })
- server.listen(port,address,()=>console.log(`Kramochka • http://${address}:${port}`))
+ server.listen(port,address,()=>console.log(`Kramochka • http://${address===host?'localhost':address}:${port}`))
 }
 listen(host)
 if(network)listen(network.address)
