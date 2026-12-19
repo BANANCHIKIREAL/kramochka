@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {GoogleSignIn} from './google.jsx'
-import {Eye,EyeSlash,Camera,X,ArrowLeft,ArrowRight,Trash} from '@phosphor-icons/react'
+import {Eye,EyeSlash,Camera,X,Plus} from '@phosphor-icons/react'
 import {api,Modal,CityList,useTask} from './common.jsx'
 import {categories,conditions} from '../shared.mjs'
 const fields=form=>Object.fromEntries(new FormData(form))
@@ -46,6 +46,8 @@ async function convert(file){
 
 export function Editor({onClose,user,item,finish,cat}){
  const [photos,setPhotos]=useState(item?.photos||[])
+ const [attributes,setAttributes]=useState(item?.attributes||[])
+ function editAttributes(next){setAttributes(next);setChanged(true)}
  const {busy,error,execute}=useTask()
  const [changed,setChanged]=useState(false),[discard,setDiscard]=useState(false)
  const close=()=>changed?setDiscard(true):onClose()
@@ -66,7 +68,9 @@ export function Editor({onClose,user,item,finish,cat}){
    const price=body.price.trim().replace(',','.')
    if(!/^\d{1,9}(\.\d{1,2})?$/.test(price))throw Error('Введите цену в рублях, до двух знаков после запятой')
    if(body.title.trim().length<3||body.description.trim().length<5||body.city.trim().length<2)throw Error('Проверьте название, описание и город')
-   const result=await api('listing',{...body,id:item?.id,photos,price:Math.round(Number(price)*100)})
+   const specs=attributes.filter(a=>a.label.trim()||a.value.trim())
+   if(specs.some(a=>!a.label.trim()||!a.value.trim()))throw Error('Заполните оба поля характеристики или удалите строку')
+   const result=await api('listing',{...body,id:item?.id,photos,attributes:specs,price:Math.round(Number(price)*100)})
    await finish(result.id,item?'Изменения сохранены':'Объявление опубликовано')
   })
  }
@@ -83,6 +87,13 @@ export function Editor({onClose,user,item,finish,cat}){
  <div className="two"><label>Категория<select required name="category" defaultValue={item?.category||cat||''}><option value="" disabled>Выберите категорию</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Состояние<select name="condition" defaultValue={item?.condition||'Б/у'}>{conditions.map(c=><option key={c}>{c}</option>)}</select></label></div>
  <label>Описание<textarea name="description" rows="4" minLength={5} maxLength={3000} required defaultValue={item?.description} placeholder="Расскажите о состоянии, особенностях и передаче товара"/></label>
+ <div className="specEditor">
+ {attributes.map((a,i)=><div key={i} className="row">
+ {['label','value'].map(key=><input key={key} aria-label={(key==='label'?'Характеристика ':'Значение ')+(i+1)} maxLength={key==='label'?40:120} placeholder={key==='label'?'Например, цвет':'Чёрный'} value={a[key]} onChange={e=>editAttributes(attributes.map((x,j)=>i===j?{...x,[key]:e.target.value}:x))}/>)}
+ <button type="button" className="square" aria-label="Удалить характеристику" onClick={()=>editAttributes(attributes.filter((_,j)=>j!==i))}><X size={18}/></button>
+ </div>)}
+ {attributes.length<12&&<button type="button" className="textBtn" onClick={()=>editAttributes([...attributes,{label:'',value:''}])}><Plus weight="bold"/>Добавить характеристику</button>}
+ </div>
  <div className="two">
  <label>Цена, Br<input inputMode="decimal" required name="price" defaultValue={item?item.price/100:''} placeholder="0 — бесплатно"/></label>
  <label>Город<input maxLength={60} minLength={2} required list="cities" name="city" placeholder="Укажите город" defaultValue={item?.city||user.city}/><CityList/></label></div>

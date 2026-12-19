@@ -43,3 +43,18 @@ CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires);
 CREATE INDEX IF NOT EXISTS favorites_listing ON favorites(listing);
 CREATE INDEX IF NOT EXISTS messages_by_dialog ON messages(listing,sender,recipient,id);
 CREATE INDEX IF NOT EXISTS notices_by_dialog ON notices(user,listing,other);
+CREATE TABLE IF NOT EXISTS attributes (
+ listing INTEGER NOT NULL REFERENCES listings ON DELETE CASCADE,
+ position INTEGER NOT NULL, label TEXT NOT NULL, value TEXT NOT NULL,
+ PRIMARY KEY(listing,position)
+);
+CREATE TABLE IF NOT EXISTS reviews (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ listing INTEGER NOT NULL REFERENCES listings ON DELETE CASCADE,
+ author INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+ stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
+ body TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
+ reply TEXT, replied INTEGER,
+ UNIQUE(listing,author)
+);
+CREATE INDEX IF NOT EXISTS reviews_listing ON reviews(listing,updated DESC);

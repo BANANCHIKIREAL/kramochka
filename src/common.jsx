@@ -9,7 +9,7 @@ export async function api(path,body){
  return data
 }
 export function formatPrice(amount){
- return amount?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(amount/100)+' Br':'Бесплатно'
+ return amount?new Intl.NumberFormat('ru-RU',{minimumFractionDigits:amount%100?2:0,maximumFractionDigits:2}).format(amount/100)+' Br':'Бесплатно'
 }
 export function when(t){
  const d=new Date(t),y=new Date();y.setDate(y.getDate()-1)

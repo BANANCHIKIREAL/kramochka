@@ -23,7 +23,7 @@ function checkDatabase(path) {
     const foreignKeys = db.prepare('PRAGMA foreign_key_check').all()
     if (checks.length!==1 || checks[0].integrity_check!=='ok' || foreignKeys.length)
       throw Error('Не пройдена проверка целостности или внешних ключей')
-    for (const table of ['users','sessions','google_accounts','listings','pictures','favorites','messages','notices'])
+    for (const table of ['users','sessions','google_accounts','listings','pictures','favorites','messages','notices','reviews','attributes'])
       db.prepare('SELECT 1 FROM '+table+' LIMIT 0').all()
     console.log('SQLite: целостность, внешние ключи и таблицы в порядке.')
   } finally { db.close() }

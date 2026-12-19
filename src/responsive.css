@@ -125,7 +125,6 @@
  .two{grid-template-columns:1fr;gap:15px}
  .dialogTop{padding:14px 0 8px}
  .dialogTop h2{font-size:19px}
- .detail h2{font-size:20px}
  .actions{gap:7px}
  .actions button:not(.square){padding:8px;font-size:14px}
  .cats button{min-height:42px}

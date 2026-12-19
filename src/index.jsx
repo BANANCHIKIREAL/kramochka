@@ -4,9 +4,11 @@ import {Heart,ChatCircleDots,Bell,MagnifyingGlass,CaretDown,MoonStars,Sun,ArrowR
 import {categories,cities} from '../shared.mjs'
 import {api,Cats,Modal,when,formatPrice,Loading} from './common.jsx'
 import {Editor,Filters,Account,defaults} from './forms.jsx'
-import {Detail,Chat,Inbox} from './panels.jsx'
+import {Chat,Inbox} from './panels.jsx'
+import {Product} from './product.jsx'
 import './style.css'
 import './responsive.css'
+import './product.css'
 const guest={user:null,favorites:[],notices:[],threads:[]}
 const lower=s=>s.trim().toLocaleLowerCase('ru').replaceAll('ё','е')
 function Hero({search,create,pick,blocked}){
@@ -62,12 +64,14 @@ function Card({l,me,show,save}){
  </article>
 }
 function App(){
+ const [product,setProduct]=useState(null)
+ const productRequest=useRef(0)
  const [me,setMe]=useState(guest),[view,setView]=useState('home'),[cat,setCat]=useState('')
  const [theme,setTheme]=useState(document.documentElement.dataset.theme)
  const [menu,setMenu]=useState(false),[modal,setModal]=useState(null),[msg,setMsg]=useState('')
  const [query,setQuery]=useState(''),[draft,setDraft]=useState(''),[filters,setFilters]=useState(defaults)
  const [ads,setAds]=useState(null),[failure,setFailure]=useState(''),[limit,setLimit]=useState(20)
- const profile=useRef(null),input=useRef(null),timer=useRef(),request=useRef(0),viewer=useRef(null)
+ const profile=useRef(null),input=useRef(null),timer=useRef(),request=useRef(0)
  const toast=useCallback(t=>{setMsg(t);clearTimeout(timer.current);timer.current=setTimeout(()=>setMsg(''),3200)},[])
  const renew=useCallback(async()=>{const d=await api('me');setMe(d);return d},[])
  const load=useCallback(async(v)=>{
@@ -78,9 +82,15 @@ function App(){
   }catch{if(key===request.current)setFailure('Не удалось загрузить объявления')}
  },[])
  async function refresh(){await Promise.all([renew(),load(view)])}
- function close(){
-  setModal(null)
+ function close(){setModal(null)}
+ function dismissItem(){
+  productRequest.current++
+  close();setProduct(null)
   if(location.hash.startsWith('#item/'))history.replaceState(null,'',location.pathname)
+ }
+ function back(){
+  if(history.state?.kramItem)history.back()
+  else dismissItem()
  }
  function open(type,args={}){
   setMenu(false)
@@ -90,18 +100,35 @@ function App(){
   if(type==='mine'||type==='saved'){go(type);return}
   setModal({type,...args})
  }
- async function show(id){
-  try{const item=await api('listing?id='+id);setModal({type:'detail',item})}
-  catch(e){close();toast(e.message)}
+ async function show(id,restore=false){
+  const requestId=++productRequest.current
+  try{
+   const item=await api('listing?id='+id)
+   if(requestId!==productRequest.current)return
+   const hash='#item/'+id
+   if(!restore&&location.hash!==hash){
+    history.replaceState({...history.state,y:window.scrollY},'',location.href)
+    history.pushState({kramItem:true},'',hash)
+   }
+   setMenu(false);close();setProduct(item)
+   const y=restore?history.state?.y||0:0
+   requestAnimationFrame(()=>window.scrollTo(0,y))
+  }
+  catch(e){if(requestId===productRequest.current){dismissItem();toast(e.message)}}
  }
  useEffect(()=>{
   const outside=e=>{if(!profile.current?.contains(e.target))setMenu(false)}
   const key=e=>{if(e.key==='Escape')setMenu(false)}
   function route(){
    const id=location.hash.match(/^#item\/(\d+)$/)?.[1]
-   if(id)show(+id)
+   if(id)show(+id,true)
+   else{
+    dismissItem()
+    const y=history.state?.y||0
+    requestAnimationFrame(()=>window.scrollTo(0,y))
+   }
   }
-  route()
+  history.scrollRestoration='manual';route()
   window.addEventListener('hashchange',route)
   document.addEventListener('pointerdown',outside)
   document.addEventListener('keydown',key)
@@ -119,16 +146,15 @@ function App(){
   window.addEventListener('focus',update)
   return ()=>{clearInterval(id);window.removeEventListener('focus',update)}
  },[view,me.user?.id])
- useEffect(()=>{viewer.current=me.user},[me.user])
  function go(v='home',c='',q=''){
-  setMenu(false);close();setView(v);setCat(c);setQuery(q);setDraft(q)
+  setMenu(false);dismissItem();setView(v);setCat(c);setQuery(q);setDraft(q)
   setFilters(defaults);setLimit(20);window.scrollTo(0,0)
  }
  async function finish(note){
   const next=modal.next
   await renew();close()
   if(next){
-   if(next.type==='save'){await api('favorite',{id:next.item.id,save:true});await renew();show(next.item.id);note='Добавлено в избранное'}
+   if(next.type==='save'){await api('favorite',{id:next.item.id,save:true});await renew();if(!product)show(next.item.id);note='Добавлено в избранное'}
    else if(['saved','mine'].includes(next.type))go(next.type)
    else setModal(next)
   }
@@ -193,6 +219,7 @@ function App(){
  {me.user&&<button onClick={logout}><SignOut/>Выйти</button>}</div>}
  </div>
  </div></header>
+ {product?<Product key={product.id} item={product} update={v=>setProduct(p=>p?.id===v.id?v:p)} me={me} onSave={save} back={back} open={open} refresh={refresh} toast={toast} show={show} go={go} Card={Card} blocked={!!modal} dialog={modal} close={close}/>:<>
  <div className="layout wrap">
  <aside><Cats onPick={pick} current={cat}/><button className="primary create" onClick={add}><Plus size={21} weight="bold"/>Подать объявление</button></aside>
  <main>
@@ -216,13 +243,12 @@ function App(){
  <nav className="mobile"><button className="navItem" onClick={()=>go()}><House size={24} weight={isHome?'fill':'regular'}/>Главная</button>
  <button className="navItem" onClick={allCats}><SquaresFour size={24}/>Категории</button>
  <button className="navItem mobAdd" onClick={add}><Plus size={28}/>Подать</button>
- {actions.slice(0,2).map(action)}</nav>
+ {actions.slice(0,2).map(action)}</nav></>}
  {m==='auth'&&<Account onClose={close} finish={finish} joining={modal.joining}/>}
  {m==='profile'&&me.user&&<Account user={me.user} onClose={close} finish={finish}/>}
  {m==='cats'&&<Modal title="Категории" onClose={close}><Cats current={cat} onPick={c=>go('catalog',c)}/></Modal>}
  {m==='filters'&&<Filters value={filters} onClose={close} apply={v=>{setFilters(v);setLimit(20);close()}} towns={[...new Set([...(ads||[]).map(l=>l.city),...cities])]}/>}
- {(m==='add'||m==='edit')&&me.user&&<Editor user={me.user} item={modal.item} cat={cat} onClose={close} finish={async(id,note)=>{go('mine');await load('mine');await renew();toast(note)}}/>}
- {m==='detail'&&<Detail key={modal.item.id} item={modal.item} me={me} onSave={save} onClose={close} open={open} refresh={refresh} toast={toast}/>}
+ {(m==='add'||m==='edit')&&me.user&&<Editor user={me.user} item={modal.item} cat={cat} onClose={close} finish={async(id,note)=>{if(product&&m==='edit'){await show(id);await refresh()}else{go('mine');await load('mine');await renew()}toast(note)}}/>}
  {['notifications','messages'].includes(m)&&<Inbox notices={m==='notifications'} me={me} onClose={close} show={show} open={open} renew={renew}/>}
  {m==='chat'&&me.user&&<Chat {...modal} onClose={close} me={me} open={open} renew={renew} show={show}/>}
  {msg&&<div className="toast" role="status">{msg}</div>}

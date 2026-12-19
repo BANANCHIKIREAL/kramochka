@@ -1,42 +1,6 @@
 import {useState,useEffect,useRef} from 'react'
-import {ArrowLeft,ArrowRight,Heart,MapPin,ChatCircleDots,ShareNetwork,PencilSimple,Trash,Bell,PaperPlaneRight,Checks,Check,User} from '@phosphor-icons/react'
-import {Modal,formatPrice,api,when,Loading,useTask,Quiet} from './common.jsx'
-export function Detail({item:l,me,onClose,onSave,open,refresh,toast}){
- const [index,setIndex]=useState(0),[confirm,setConfirm]=useState(false),[share,setShare]=useState('')
- async function copy(){
-  const url=location.origin+'/#item/'+l.id
-  try{await navigator.clipboard.writeText(url);setShare('Ссылка скопирована')}
-  catch{setShare(url)}
- }
- const {execute,error,busy}=useTask()
- const own=l.owner===me.user?.id,saved=me.favorites.includes(l.id)
- function change(remove=false){
-  execute(async()=>{
-   await api(remove?'delete':'status',{id:l.id,active:!l.active})
-   onClose();await refresh()
-   toast(remove?'Объявление удалено':l.active?'Снято с публикации':'Объявление опубликовано')
-  })
- }
- const step=n=>setIndex(i=>(i+n+l.photos.length)%l.photos.length)
- return <Modal title={l.category} wide onClose={onClose}>
- {confirm?<div className="stack"><h3>Удалить «{l.title}»?</h3><p>Фотографии и переписка по объявлению тоже удалятся.</p>
- <div className="actions"><button className="secondary" onClick={()=>setConfirm(false)}>Отмена</button><button className="danger" disabled={busy} onClick={()=>change(true)}>Удалить навсегда</button></div>{error}</div>:
- <div className="stack detail">
- <div className="gallery"><img src={'/photo/'+l.photos[index]} alt={l.title}/>
- {l.photos.length>1&&<><button className="square prev" aria-label="Предыдущее фото" onClick={()=>step(-1)}><ArrowLeft/></button><button className="square next" aria-label="Следующее фото" onClick={()=>step(1)}><ArrowRight/></button><small>{index+1} / {l.photos.length}</small></>}</div>
- <div><div className="row"><h2>{l.title}</h2><button className="square" aria-label="Скопировать ссылку" onClick={copy}><ShareNetwork size={23}/></button>
- {!own&&<button className="square" aria-label={saved?'Убрать из избранного':'В избранное'} onClick={()=>onSave(l)}><Heart weight={saved?'fill':'regular'} size={24}/></button>}</div>
- {share&&(share.startsWith('http')?<label>Ссылка на объявление<input readOnly onFocus={e=>e.target.select()} value={share}/></label>:<p role="status">{share}</p>)}
- <h3>{formatPrice(l.price)}</h3><p className="meta"><MapPin/>{l.city} • {when(l.created)} {l.condition!=='Не применимо'&&' • '+l.condition}</p></div>
- {!l.active&&<b>Снято с публикации</b>}
- <p className="bodyCopy">{l.description}</p>
- <div className="seller"><User size={22}/>{l.seller}</div>
- {own?<div className="actions"><button className="secondary" onClick={()=>open('edit',{item:l})}><PencilSimple size={19}/>Изменить</button><button className="primary" disabled={busy} onClick={()=>change()}>{l.active?'Снять с продажи':'Опубликовать'}</button>
- <button className="square delete" onClick={()=>setConfirm(true)} aria-label="Удалить объявление"><Trash size={22}/></button></div>:
- l.active&&<button className="primary" onClick={()=>open('chat',{id:l.id,other:l.owner})}><ChatCircleDots size={24}/>Написать продавцу</button>}
- {error}</div>}
- </Modal>
-}
+import {ArrowLeft,ArrowRight,ChatCircleDots,Bell,PaperPlaneRight,Checks,Check} from '@phosphor-icons/react'
+import {Modal,api,when,Loading,useTask,Quiet} from './common.jsx'
 export function Inbox({notices,me,onClose,open,show,renew}){
  const rows=notices?me.notices:me.threads
  const {execute,error}=useTask()

@@ -79,6 +79,24 @@ async function json(req){
 }
 const listingSQL=`SELECT l.*,u.name AS seller,(SELECT count(*) FROM favorites WHERE listing=l.id) AS likes
  FROM listings l JOIN users u ON l.owner=u.id`
+const reviewSQL=`SELECT r.*,u.name,l.title FROM reviews r JOIN users u ON u.id=r.author
+ JOIN listings l ON l.id=r.listing`
+function sellerStats(owner){
+ return get(`SELECT u.id,u.name,u.created,
+  (SELECT count(*) FROM listings WHERE owner=u.id AND active=1) AS total,
+  count(r.id) AS count, round(avg(r.stars),1) AS rating
+  FROM users u LEFT JOIN listings l ON l.owner=u.id LEFT JOIN reviews r ON r.listing=l.id
+  WHERE u.id=? GROUP BY u.id`,owner)
+}
+function listingDetails(l){
+ const id=l.id
+ const reviews=all(reviewSQL+' WHERE r.listing=? ORDER BY r.updated DESC,r.id DESC',id)
+ const attributes=all('SELECT label,value FROM attributes WHERE listing=? ORDER BY position',id)
+ const related=all(listingSQL+` WHERE l.active=1 AND l.id<>? AND l.category=?
+   ORDER BY (l.city=?) DESC,l.created DESC LIMIT 5`,id,l.category,l.city)
+ return {...l,photos:photos(id),attributes,reviews,sellerInfo:sellerStats(l.owner),
+  related:related.map(x=>({...x,photos:photos(x.id)}))}
+}
 async function api(req,res,path,params){
  const write=req.method==='POST'
  const body=write?await json(req):{}
@@ -179,9 +197,48 @@ async function api(req,res,path,params){
  const id=Number(write?body.id:params.get('id'))
  const item=()=>{const l=get(listingSQL+' WHERE l.id=?',id);check(l,'Объявление удалено',404);return l}
  if(!write&&path==='/api/listing'){
-  const l=item();return {...l,photos:photos(id)}
+  return listingDetails(item())
+ }
+ if(!write&&path==='/api/seller'){
+  const seller=sellerStats(id)
+  check(seller,'Продавец не найден',404)
+  const listings=all(listingSQL+' WHERE l.owner=? AND l.active=1 ORDER BY l.created DESC',id)
+  return {...seller,listings:listings.map(l=>({...l,photos:photos(l.id)})),
+   reviews:all(reviewSQL+' WHERE l.owner=? ORDER BY r.updated DESC,r.id DESC',id)}
  }
  check(user,'Сначала войдите в профиль',401)
+ if(write&&path==='/api/review'){
+  const l=item()
+  check(uid!==l.owner,'Нельзя оценивать своё объявление',403)
+  const previous=get('SELECT id FROM reviews WHERE listing=? AND author=?',id,uid)
+  if(body.remove===true){
+   check(previous,'Отзыв не найден',404)
+   run('DELETE FROM reviews WHERE id=?',previous.id)
+  }else{
+   const text=clean(body.text,3,1500),stars=body.stars
+   check(Number.isInteger(stars)&&stars>=1&&stars<=5,'Выберите от 1 до 5 звёзд')
+   const stamp=now()
+   transact(()=>{
+    run(`INSERT INTO reviews(listing,author,stars,body,created,updated) VALUES(?,?,?,?,?,?)
+     ON CONFLICT(listing,author) DO UPDATE SET stars=excluded.stars,body=excluded.body,updated=excluded.updated`,
+     id,uid,stars,text,stamp,stamp)
+    notify(l.owner,id,(previous?'Отзыв изменён • ':'Новый отзыв • ')+l.title)
+   })
+  }
+  return listingDetails(l)
+ }
+ if(write&&path==='/api/reply'){
+  const l=item()
+  check(l.owner===uid,'Ответ доступен только автору объявления',403)
+  const r=get('SELECT id,author FROM reviews WHERE listing=? AND id=?',id,Number(body.review))
+  check(r,'Отзыв не найден',404)
+  const text=body.remove===true?null:clean(body.text,1,1500)
+  transact(()=>{
+   run('UPDATE reviews SET reply=?,replied=? WHERE id=?',text,text?now():null,r.id)
+   if(text)notify(r.author,id,'Ответ на ваш отзыв • '+l.title)
+  })
+  return listingDetails(l)
+ }
  if(write&&path==='/api/logout'){
   run('DELETE FROM sessions WHERE token=?',session);cookie('',0);return {}
  }
@@ -239,6 +296,13 @@ async function api(req,res,path,params){
   check(Array.isArray(images)&&images.length>=1&&images.length<=6,'Добавьте от 1 до 6 фотографий')
   const old=id?item():null
   if(old) check(old.owner===uid,'Недостаточно прав',403)
+  const attributes=body.attributes
+  if(attributes!==undefined){
+   check(Array.isArray(attributes)&&attributes.length<=12,'Не более 12 характеристик')
+   for(const a of attributes){
+    clean(a?.label,1,40);clean(a?.value,1,120)
+   }
+  }
   const keep=images.filter(Number.isSafeInteger)
   check(new Set(keep).size===keep.length&&keep.every(x=>old&&photos(id).includes(x)),'Проверьте фотографии')
   const fields=[title,description,category,condition,price,city]
@@ -252,6 +316,10 @@ async function api(req,res,path,params){
     }
    }else{
     listing=run('INSERT INTO listings(title,description,category,condition,price,city,owner,created) VALUES(?,?,?,?,?,?,?,?)',...fields,uid,now()).lastInsertRowid
+   }
+   if(attributes!==undefined){
+    run('DELETE FROM attributes WHERE listing=?',listing)
+    attributes.forEach((a,i)=>run('INSERT INTO attributes VALUES(?,?,?,?)',listing,i,a.label.trim(),a.value.trim()))
    }
    images.forEach((pic,index)=>{
     if(typeof pic==='number')run('UPDATE pictures SET position=? WHERE id=?',index,pic)
